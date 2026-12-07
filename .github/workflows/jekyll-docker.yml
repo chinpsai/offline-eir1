@@ -1,27 +1,37 @@
-name: Jekyll site CI
+name: Deploy Static HTML to GitHub Pages
 
 on:
   push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
 
 jobs:
-  build:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout source
-        uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v7
 
-      - name: Jekyll build via jekyll/builder docker
-        run: |
-          docker run \
-            -v ${{ github.workspace }}:/srv/jekyll \
-            jekyll/builder:latest \
-            /bin/bash -c "jekyll build --future"
+      - name: Setup Pages
+        uses: actions/configure-pages@v6
 
-      # 把 _site 作为 CI 制品保存，方便下载
-      - name: Upload built artifact
-        uses: actions/upload-pages-artifact@v3
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v5
         with:
-          path: ./_site
+          path: '.'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
