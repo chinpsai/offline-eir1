@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>EI(R1) 检验报告填报工具</title>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+<style>
+*{box-sizing:border-box;font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif;}
+body{margin:0;background:#eef1f5;font-size:15px;padding:10px;}
+.app{max-width:720px;margin:0 auto;background:#fff;border-radius:10px;padding:14px;}
+h1{font-size:17px;margin:6px 0;color:#1a2f55;}
+.sub{color:#666;font-size:12px;margin-bottom:10px;}
+.section{background:#1a2f55;color:#fff;padding:8px 10px;margin:14px 0 8px;border-radius:4px;font-weight:bold;font-size:14px;}
+.row{margin:8px 0;}
+label{display:block;font-size:13px;font-weight:600;color:#333;margin-bottom:3px;}
+input[type=text],input[type=date]{width:100%;padding:9px;border:1px solid #c3c9d4;border-radius:5px;font-size:15px;}
+.item{border:1px solid #e0e4ea;border-radius:6px;padding:10px;margin:8px 0;}
+.item-head{font-weight:700;font-size:14px;margin-bottom:6px;color:#1a2f55;}
+select{width:100%;padding:8px;border:1px solid #c3c9d4;border-radius:5px;font-size:15px;background:#fff;}
+textarea{width:100%;padding:8px;border:1px solid #c3c9d4;border-radius:5px;font-size:15px;min-height:56px;}
+.photo-btn{display:inline-block;background:#2b6cb0;color:#fff;padding:8px 12px;border-radius:5px;font-size:13px;cursor:pointer;margin-top:6px;}
+.photo-btn input{display:none;}
+.preview{max-width:150px;max-height:150px;border:1px solid #ccc;border-radius:4px;margin-top:6px;display:none;}
+.btnbar{display:flex;gap:8px;margin:16px 0;flex-wrap:wrap;}
+button{padding:11px 14px;border:none;border-radius:6px;font-size:15px;color:#fff;cursor:pointer;flex:1;min-width:100px;}
+.btn-save{background:#2b6cb0;}
+.btn-clear{background:#a0a6b0;}
+.btn-pdf{background:#0a7d33;}
+.note{background:#fff8e1;border-left:4px solid #f0ad4e;padding:8px 10px;font-size:12px;color:#5a4a00;margin:8px 0;}
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>EI(R1) 检验报告填报工具</h1>
+  <div class="sub">现场填写 → 拍照 → 保存草稿 → 生成PDF</div>
+
+  <div class="btnbar">
+    <button class="btn-save" onclick="saveDraft()">保存草稿</button>
+    <button class="btn-clear" onclick="clearDraft()">清空草稿</button>
+    <button class="btn-pdf" onclick="genPDF()">生成PDF</button>
+  </div>
+  <div class="note">小提示：首次使用请在有网络时打开一次（让 PDF 功能加载好），之后地下室断网也能正常填写和生成 PDF。</div>
+
+  <div class="section">安装信息 PARTICULARS OF INSTALLATION</div>
+  <div class="row"><label>安装名称 Name of Installation</label><input type="text" id="siteName"></div>
+  <div class="row"><label>安装地址 Address of Installation</label><input type="text" id="siteAddr"></div>
+  <div class="row"><label>安装许可证号 Installation License No</label><input type="text" id="licNo"></div>
+  <div class="row"><label>检验日期 Date of Inspection</label><input type="date" id="inspectDate"></div>
+  <div class="row"><label>LEW 姓名 LEW Name</label><input type="text" id="lewName"></div>
+  <div class="row"><label>LEW 执照号 LEW License No</label><input type="text" id="lewLic"></div>
+
+  <div id="checklist"></div>
+
+  <div class="section">声明与见证 DECLARATION &amp; WITNESS</div>
+  <div class="note">以下文字会自动印在 PDF 最后：<br>
+  "I have carried out inspection on [检验日期], witnessed by the representative of the license and hereby I declare that the electrical installation is fit and safe for operation."<br>
+  Name of LEW: ______ License No: ______ Signature: ______</div>
+
+  <div class="btnbar">
+    <button class="btn-save" onclick="saveDraft()">保存草稿</button>
+    <button class="btn-clear" onclick="clearDraft()">清空草稿</button>
+    <button class="btn-pdf" onclick="genPDF()">生成PDF</button>
+  </div>
+</div>
+
+<script>
+// ============ 检查清单数据（对照原版 EI(R1) 报告） ============
+const SECTIONS = [
+  {title:"1 SITE CONDITIONS", items:[
+    ["1.1","Soil Subsidence"],["1.2","Drainage"],["1.3","Access"]
+  ]},
+  {title:"2 ENVIRONMENT CONDITIONS", items:[
+    ["2.1","Switchroom locking facilities"],["2.2","Switchroom roof"],
+    ["2.3","Switchroom basement"],["2.4","Lighting"],["2.5","Ventilation"],
+    ["2.6","Not use as storage"]
+  ]},
+  {title:"3 SWITCHROOM REQUIREMENTS", items:[
+    ["3.1","Rubber mat"],["3.2.1","Single-line diagram"],["3.2.2","LEW's contact numbers"],
+    ["3.3","Instruction for treatment of electric shock"],["3.4","Installation license"],
+    ["3.5","Log Book (for HT Installation)"],["3.6","Danger signs and operating voltage of switchboard displayed"],
+    ["3.7","Fire extinguisher"]
+  ]},
+  {title:"4 SWITCHBOARD REQUIREMENTS", items:[
+    ["4.1.1","Earth bar"],["4.1.2","Earth value"],["4.1.3","Test date"],
+    ["4.2.1","Earth electrode inspection chamber"],["4.2.2","Warning notice"],
+    ["4.3","Equipotential bonding"],["4.4","Earthing of metallic trunkings and conduits"],
+    ["4.5","Protection against direct contact"],["4.6.1","Incoming & outgoing indicator lights, voltmeter & ammeter"],
+    ["4.6.2","Neutral links"],["4.6.3","Busbar and circuit breakers sizes"],["4.6.4","Relay settings"],
+    ["4.6.5","Under-voltage tripping device"],["4.6.6","DC supply and battery source (for HT Installation)"],
+    ["4.6.7","Supports for wiring & cables"],["4.6.8","Labelling of circuits"],
+    ["4.7.1","Temperature rise"],["4.7.2","Ionisation & corona discharge (for HT Installation)"],
+    ["4.7.3","Corrosion"]
+  ]},
+  {title:"5 OPERATIONAL REQUIREMENTS", items:[
+    ["5.1","Incoming load"],["5.2","Load balancing"],["5.3","Overloading"],
+    ["5.4","Relay settings"],["5.5","Circuit connections at sub-distribution boards"],
+    ["5.6.1","Suitability of MCBs & RCDs"],["5.6.2","Tripping currents of RCDs"]
+  ]},
+  {title:"6 OTHER FEATURES", items:[
+    ["6.1","Outdoor fittings"],["6.2","30mA RCCBs in high risk areas"],["6.3","Standby Genset / ATS"],
+    ["6.4","Additional photo & remarks"],["6.5","Approved Load"]
+  ]}
+];
+
+// 每个检查项的照片数据存这里（key: ref 里的 . 换成 _）
+let photoData = {};   // { "3_3": "data:image/jpeg;base64,..." }
+
+function keyOf(ref){ return ref.replace(/\./g,"_"); }
+
+// ============ 渲染检查清单 ============
+function renderChecklist(){
+  const wrap = document.getElementById("checklist");
+  wrap.innerHTML = "";
+  SECTIONS.forEach(sec=>{
+    const h = document.createElement("div");
+    h.className = "section";
+    h.textContent = sec.title;
+    wrap.appendChild(h);
+    sec.items.forEach(it=>{
+      const ref=it[0], desc=it[1], k=keyOf(ref);
+      const card = document.createElement("div");
+      card.className = "item";
+      card.innerHTML =
+        '<div class="item-head">'+ref+' — '+desc+'</div>'+
+        '<div class="row"><label>结果 Status</label>'+
+        '<select id="st_'+k+'"><option value="✓">✓ Acceptable</option><option value="✗">✗ Unacceptable</option><option value="NA">NA Not-Applicable</option></select></div>'+
+        '<div class="row"><label>备注 Remarks</label><textarea id="rm_'+k+'" placeholder="在此输入备注/整改要求…"></textarea></div>'+
+        '<div class="row"><label>现场照片 Photo（自动压成3寸×3寸）</label>'+
+        '<span class="photo-btn"><input type="file" accept="image/*" capture="environment" onchange="handlePhoto(this,\''+k+'\')">📷 拍照/选照片</span>'+
+        '<img class="preview" id="pv_'+k+'" alt=""></div>';
+      wrap.appendChild(card);
+    });
+  });
+}
+
+// ============ 照片压缩成 900x900（3寸 @300DPI） ============
+function handlePhoto(input, k){
+  const file = input.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e){
+    const img = new Image();
+    img.onload = function(){
+      // 先缩放再居中裁成正方形 900x900
+      let w=img.width, h=img.height, sw, sh, sx, sy;
+      if(w>=h){ sw=h; sh=h; sx=(w-h)/2; sy=0; } else { sw=w; sh=w; sx=0; sy=(h-w)/2; }
+      const canvas = document.createElement("canvas");
+      canvas.width=900; canvas.height=900;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, 900, 900);
+      const dataUrl = canvas.toDataURL("image/jpeg",0.72);
+      photoData[k] = dataUrl;
+      const pv = document.getElementById("pv_"+k);
+      pv.src = dataUrl;
+      pv.style.display="block";
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// ============ IndexedDB 本地草稿（容量大，不会崩） ============
+function openDB(){
+  return new Promise((res,rej)=>{
+    const req = indexedDB.open("eiR1DraftDB",1);
+    req.onupgradeneeded = (e)=>{ e.target.result.createObjectStore("draft",{keyPath:"id"}); };
+    req.onsuccess = (e)=>{ res(e.target.result); };
+    req.onerror = (e)=>{ rej(e); };
+  });
+}
+async function saveDraft(){
+  try{
+    const data = collect();
+    const db = await openDB();
+    await new Promise((res,rej)=>{
+      const tx = db.transaction("draft","readwrite");
+      tx.objectStore("draft").put({id:"current", data:data, savedAt:new Date().toISOString()});
+      tx.oncomplete=res; tx.onerror=()=>rej(tx.error);
+    });
+    alert("草稿已保存到手机本地 ✔ 关掉页面也不会丢");
+  }catch(err){
+    alert("保存失败："+err.message);
+  }
+}
+async function loadDraft(){
+  try{
+    const db = await openDB();
+    const data = await new Promise((res,rej)=>{
+      const tx = db.transaction("draft","readonly");
+      const r = tx.objectStore("draft").get("current");
+      r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error);
+    });
+    if(data && data.data){
+      apply(data.data);
+      alert("已恢复上次草稿 ✔ 请核对内容后再继续");
+    }
+  }catch(err){ /* 无草稿忽略 */ }
+}
+function collect(){
+  const d = {};
+  ["siteName","siteAddr","licNo","inspectDate","lewName","lewLic"].forEach(id=>{
+    d[id] = document.getElementById(id).value;
+  });
+  SECTIONS.forEach(sec=>{
+    sec.items.forEach(it=>{
+      const k=keyOf(it[0]);
+      d["st_"+k] = document.getElementById("st_"+k).value;
+      d["rm_"+k] = document.getElementById("rm_"+k).value;
+    });
+  });
+  d.photoData = photoData;
+  return d;
+}
+function apply(d){
+  ["siteName","siteAddr","licNo","inspectDate","lewName","lewLic"].forEach(id=>{
+    if(d[id]) document.getElementById(id).value = d[id];
+  });
+  SECTIONS.forEach(sec=>{
+    sec.items.forEach(it=>{
+      const k=keyOf(it[0]);
+      if(d["st_"+k]) document.getElementById("st_"+k).value = d["st_"+k];
+      if(d["rm_"+k]) document.getElementById("rm_"+k).value = d["rm_"+k];
+    });
+  });
+  if(d.photoData){
+    photoData = d.photoData;
+    Object.keys(photoData).forEach(k=>{
+      const pv = document.getElementById("pv_"+k);
+      if(pv){ pv.src=photoData[k]; pv.style.display="block"; }
+    });
+  }
+}
+function clearDraft(){
+  if(!confirm("确认清空全部内容？不可恢复！")) return;
+  indexedDB.deleteDatabase("eiR1DraftDB");
+  location.reload();
+}
+
+// ============ 生成 PDF（直接画，不用截图，手机更稳） ============
+function genPDF(){
+  try{
+    const d = collect();
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF("p","mm","a4");
+    const pageW = doc.internal.pageSize.getWidth();
+    let y = 10;
+
+    // 页眉
+    doc.setFontSize(15); doc.text("EI(R1) REPORT", pageW/2, y, {align:"center"});
+    y+=7;
+    doc.setFontSize(10);
+    doc.text("REPORT BY LICENSED ELECTRICAL WORKER (LEW) FOR CONDOMINIUMS", pageW/2, y, {align:"center"});
+    y+=5;
+    doc.text("AND MULTI-TENANTED BUILDINGS", pageW/2, y, {align:"center"});
+    y+=7;
+
+    // 安装信息
+    doc.setFontSize(12); doc.setFont(undefined,"bold");
+    doc.text("PARTICULARS OF INSTALLATION", 10, y); y+=4;
+    doc.autoTable({
+      startY:y,
+      theme:"grid",
+      head:[["项目","内容"]],
+      body:[
+        ["Name of Installation", d.siteName||""],
+        ["Address of Installation", d.siteAddr||""],
+        ["Installation License No", d.licNo||""],
+        ["Date of Inspection", d.inspectDate||""]
+      ],
+      styles:{fontSize:9}, margin:{left:10,right:10}
+    });
+    y = doc.lastAutoTable.finalY + 6;
+
+    // 检查清单各节
+    SECTIONS.forEach(sec=>{
+      if(y > 275){ doc.addPage(); y = 10; }
+      doc.setFontSize(11); doc.setFont(undefined,"bold");
+      doc.text(sec.title, 10, y); y += 4;
+      const body = sec.items.map(it=>{
+        const k=keyOf(it[0]);
+        return [it[0], it[1], d["st_"+k]||"", d["rm_"+k]||""];
+      });
+      doc.autoTable({
+        startY:y,
+        theme:"grid",
+        head:[["Ref","Item Description","Status","Remarks"]],
+        body:body,
+        columnStyles:{0:{cellWidth:12},1:{cellWidth:68},2:{cellWidth:16}},
+        styles:{fontSize:8,cellPadding:2}, margin:{left:10,right:10}
+      });
+      y = doc.lastAutoTable.finalY + 6;
+    });
+
+    // 照片附录
+    if(y > 255){ doc.addPage(); y = 10; }
+    doc.setFontSize(12); doc.setFont(undefined,"bold");
+    doc.text("APPENDIX - SITE PHOTOS & REMARKS", 10, y); y += 5;
+    let appended = false;
+    SECTIONS.forEach(sec=>{
+      sec.items.forEach(it=>{
+        const k=keyOf(it[0]);
+        const url = (d.photoData||{})[k];
+        const rm = d["rm_"+k]||"";
+        if(!url) return;
+        appended = true;
+        if(y > 220){ doc.addPage(); y = 10; }
+        doc.setFontSize(10); doc.setFont(undefined,"bold");
+        doc.text(it[0]+" - "+it[1], 10, y); y += 3;
+        doc.setFontSize(9); doc.setFont(undefined,"normal");
+        doc.text("Remark: " + rm, 10, y, {maxWidth:190}); 
+        y += 6;
+        // 3寸照片 → 印约 60mm 见方
+        try{ doc.addImage(url,"JPEG",10, y, 60, 60); }catch(e){}
+        y += 66;
+      });
+    });
+    if(!appended){
+      doc.setFontSize(9); doc.text("(No photos attached)", 10, y);
+    }
+
+    // 声明与见证
+    if(y > 245){ doc.addPage(); y = 10; }
+    y += 8;
+    doc.setFontSize(12); doc.setFont(undefined,"bold");
+    doc.text("DECLARATION BY LEW", 10, y); y += 7;
+    doc.setFontSize(9); doc.setFont(undefined,"normal");
+    doc.text("I have carried out inspection on "+(d.inspectDate||"____")+" (date of inspection), witnessed by the representative of the license and hereby I declare that the electrical installation is fit and safe for operation.", 10, y, {maxWidth:190});
+    y += 10;
+    doc.text("Name of LEW: "+(d.lewName||"__________")+"    License No: "+(d.lewLic||"__________"), 10, y); y += 8;
+    doc.text("Signature: ________________________________", 10, y); y += 12;
+    doc.setFontSize(11); doc.setFont(undefined,"bold");
+    doc.text("THE INSPECTION WAS WITNESSED BY REPRESENTATIVE OF THE LICENSE", 10, y); y += 7;
+    doc.setFontSize(9); doc.setFont(undefined,"normal");
+    doc.text("Name of Representative: ______________________", 10, y); y += 6;
+    doc.text("Designation: ______________________", 10, y); y += 6;
+    doc.text("Signature: ______________________", 10, y);
+
+    doc.save("EI_R1_INSPECTION_REPORT.pdf");
+    alert("PDF 已生成并下载 ✔ 请到手机下载/文件里查看");
+  }catch(err){
+    alert("生成PDF失败："+err.message+"\n提示：请确认先用手机Chrome打开过一次（联网状态），再进入离线使用。");
+    console.error(err);
+  }
+}
+
+// 打开自动加载草稿
+window.onload = function(){
+  renderChecklist();
+  loadDraft();
+};
+</script>
+</body>
+</html>
