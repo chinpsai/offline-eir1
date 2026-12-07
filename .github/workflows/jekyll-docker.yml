@@ -8,13 +8,20 @@ on:
 
 jobs:
   build:
-
     runs-on: ubuntu-latest
-
     steps:
-    - uses: actions/checkout@v4
-    - name: Build the site in the jekyll/builder container
-      run: |
-        docker run \
-        -v ${{ github.workspace }}:/srv/jekyll -v ${{ github.workspace }}/_site:/srv/jekyll/_site \
-        jekyll/builder:latest /bin/bash -c "chmod -R 777 /srv/jekyll && jekyll build --future"
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Jekyll build via jekyll/builder docker
+        run: |
+          docker run \
+            -v ${{ github.workspace }}:/srv/jekyll \
+            jekyll/builder:latest \
+            /bin/bash -c "jekyll build --future"
+
+      # 把 _site 作为 CI 制品保存，方便下载
+      - name: Upload built artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./_site
