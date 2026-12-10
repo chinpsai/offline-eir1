@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<title>EI(R1) 检验报告填报工具</title>
+<script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+<style>
+*{box-sizing:border-box;font-family:Arial,"PingFang SC","Microsoft YaHei",sans-serif;}
+body{margin:0;background:#eef1f5;font-size:15px;padding:10px;}
+.app{max-width:720px;margin:0 auto;background:#fff;border-radius:10px;padding:14px;}
+.home{display:inline-block;font-size:13px;color:#2b6cb0;text-decoration:none;margin-bottom:4px;}
+h1{font-size:17px;margin:6px 0;color:#1a2f55;}
+.sub{color:#666;font-size:12px;margin-bottom:10px;}
+.section{background:#1a2f55;color:#fff;padding:8px 10px;margin:14px 0 8px;border-radius:4px;font-weight:bold;font-size:14px;}
+.row{margin:8px 0;}
+label{display:block;font-size:13px;font-weight:600;color:#333;margin-bottom:3px;}
+input[type=text],input[type=date]{width:100%;padding:9px;border:1px solid #c3c9d4;border-radius:5px;font-size:15px;}
+.item{border:1px solid #e0e4ea;border-radius:6px;padding:10px;margin:8px 0;}
+.item-head{font-weight:700;font-size:14px;margin-bottom:6px;color:#1a2f55;}
+select{width:100%;padding:8px;border:1px solid #c3c9d4;border-radius:5px;font-size:15px;background:#fff;}
+textarea{width:100%;padding:8px;border:1px solid #c3c9d4;border-radius:5px;font-size:15px;min-height:56px;}
+.photo-btn{display:inline-block;background:#2b6cb0;color:#fff;padding:8px 12px;border-radius:5px;font-size:13px;cursor:pointer;margin-top:6px;}
+.photo-btn input{display:none;}
+.preview{max-width:150px;max-height:150px;border:1px solid #ccc;border-radius:4px;margin-top:6px;display:none;}
+.btnbar{display:flex;gap:8px;margin:16px 0;flex-wrap:wrap;}
+button{padding:11px 14px;border:none;border-radius:6px;font-size:15px;color:#fff;cursor:pointer;flex:1;min-width:100px;}
+.btn-save{background:#2b6cb0;}.btn-clear{background:#a0a6b0;}.btn-pdf{background:#0a7d33;}
+.note{background:#fff8e1;border-left:4px solid #f0ad4e;padding:8px 10px;font-size:12px;color:#5a4a00;margin:8px 0;}
+</style>
+</head>
+<body>
+<div class="app">
+  <a class="home" href="index.html">← 返回首页</a>
+  <h1>EI(R1) 检验报告填报工具</h1>
+  <div class="sub">现场填写 → 拍照 → 保存草稿 → 生成PDF</div>
+
+  <div class="btnbar">
+    <button class="btn-save" onclick="saveDraft()">保存草稿</button>
+    <button class="btn-clear" onclick="clearDraft()">清空草稿</button>
+    <button class="btn-pdf" onclick="genPDF()">生成PDF</button>
+  </div>
+  <div class="note">小提示：PDF 只能显示英文，备注请用英文填写（中文在 PDF 里会变乱码）。</div>
+
+  <div class="section">安装信息 PARTICULARS OF INSTALLATION</div>
+  <div class="row"><label>安装名称 Name of Installation</label><input type="text" id="siteName"></div>
+  <div class="row"><label>安装地址 Address of Installation</label><input type="text" id="siteAddr"></div>
+  <div class="row"><label>安装许可证号 Installation License No</label><input type="text" id="licNo"></div>
+  <div class="row"><label>检验日期 Date of Inspection</label><input type="date" id="inspectDate"></div>
+  <div class="row"><label>LEW 姓名 LEW Name</label><input type="text" id="lewName"></div>
+  <div class="row"><label>LEW 执照号 LEW License No</label><input type="text" id="lewLic"></div>
+
+  <div id="checklist"></div>
+
+  <div class="section">声明与见证 DECLARATION &amp; WITNESS</div>
+  <div class="note">以下文字会自动印在 PDF 最后：<br>
+  "I have carried out inspection on [检验日期], witnessed by the representative of the license and hereby I declare that the electrical installation is fit and safe for operation."<br>
+  Name of LEW: ______ License No: ______ Signature: ______</div>
+
+  <div class="btnbar">
+    <button class="btn-save" onclick="saveDraft()">保存草稿</button>
+    <button class="btn-clear" onclick="clearDraft()">清空草稿</button>
+    <button class="btn-pdf" onclick="genPDF()">生成PDF</button>
+  </div>
+</div>
+
+<script>
+const SECTIONS = [
+  {title:"1 SITE CONDITIONS", items:[["1.1","Soil Subsidence"],["1.2","Drainage"],["1.3","Access"]]},
+  {title:"2 ENVIRONMENT CONDITIONS", items:[
+    ["2.1","Switchroom locking facilities"],["2.2","Switchroom roof"],["2.3","Switchroom basement"],
+    ["2.4","Lighting"],["2.5","Ventilation"],["2.6","Not use as storage"]]},
+  {title:"3 SWITCHROOM REQUIREMENTS", items:[
+    ["3.1","Rubber mat"],["3.2.1","Single-line diagram"],["3.2.2","LEW's contact numbers"],
+    ["3.3","Instruction for treatment of electric shock"],["3.4","Installation license"],
+    ["3.5","Log Book (for HT Installation)"],["3.6","Danger signs and operating voltage of switchboard displayed"],
+    ["3.7","Fire extinguisher"]]},
+  {title:"4 SWITCHBOARD REQUIREMENTS", items:[
+    ["4.1.1","Earth bar"],["4.1.2","Earth value"],["4.1.3","Test date"],
+    ["4.2.1","Earth electrode inspection chamber"],["4.2.2","Warning notice"],
+    ["4.3","Equipotential bonding"],["4.4","Earthing of metallic trunkings and conduits"],
+    ["4.5","Protection against direct contact"],["4.6.1","Incoming & outgoing indicator lights, voltmeter & ammeter"],
+    ["4.6.2","Neutral links"],["4.6.3","Busbar and circuit breakers sizes"],["4.6.4","Relay settings"],
+    ["4.6.5","Under-voltage tripping device"],["4.6.6","DC supply and battery source (for HT Installation)"],
+    ["4.6.7","Supports for wiring & cables"],["4.6.8","Labelling of circuits"],
+    ["4.7.1","Temperature rise"],["4.7.2","Ionisation & corona discharge (for HT Installation)"],["4.7.3","Corrosion"]]},
+  {title:"5 OPERATIONAL REQUIREMENTS", items:[
+    ["5.1","Incoming load"],["5.2","Load balancing"],["5.3","Overloading"],["5.4","Relay settings"],
+    ["5.5","Circuit connections at sub-distribution boards"],["5.6.1","Suitability of MCBs & RCDs"],
+    ["5.6.2","Tripping currents of RCDs"]]},
+  {title:"6 OTHER FEATURES", items:[
+    ["6.1","Outdoor fittings"],["6.2","30mA RCCBs in high risk areas"],["6.3","Standby Genset / ATS"],
+    ["6.4","Additional photo & remarks"],["6.5","Approved Load"]]}
+];
+const FIELDS = ["siteName","siteAddr","licNo","inspectDate","lewName","lewLic"];
+let photoData = {};
+function keyOf(ref){ return ref.replace(/\./g,"_"); }
+function eachItem(fn){ SECTIONS.forEach(s=>s.items.forEach(fn)); }
+
+function renderChecklist(){
+  const wrap = document.getElementById("checklist");
+  wrap.innerHTML = "";
+  SECTIONS.forEach(sec=>{
+    const h = document.createElement("div");
+    h.className = "section"; h.textContent = sec.title; wrap.appendChild(h);
+    sec.items.forEach(it=>{
+      const ref=it[0], desc=it[1], k=keyOf(ref);
+      const card = document.createElement("div");
+      card.className = "item";
+      card.innerHTML =
+        '<div class="item-head">'+ref+' — '+desc+'</div>'+
+        '<div class="row"><label>结果 Status</label>'+
+        '<select id="st_'+k+'"><option value="✓">✓ Acceptable</option><option value="✗">✗ Unacceptable</option><option value="NA">NA Not-Applicable</option></select></div>'+
+        '<div class="row"><label>备注 Remarks</label><textarea id="rm_'+k+'" placeholder="Remarks (English)…"></textarea></div>'+
+        '<div class="row"><label>现场照片 Photo</label>'+
+        '<label class="photo-btn"><input type="file" accept="image/*" capture="environment" onchange="handlePhoto(this,\''+k+'\')">📷 拍照/选照片</label>'+
+        '<img class="preview" id="pv_'+k+'" alt=""></div>';
+      wrap.appendChild(card);
+    });
+  });
+}
+
+function handlePhoto(input, k){
+  const file = input.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e=>{
+    const img = new Image();
+    img.onload = ()=>{
+      const w=img.width, h=img.height, s=Math.min(w,h);
+      const canvas = document.createElement("canvas");
+      canvas.width=900; canvas.height=900;
+      canvas.getContext("2d").drawImage(img,(w-s)/2,(h-s)/2,s,s,0,0,900,900);
+      photoData[k] = canvas.toDataURL("image/jpeg",0.72);
+      const pv = document.getElementById("pv_"+k);
+      pv.src = photoData[k]; pv.style.display="block";
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+  input.value = "";
+}
+
+// ---- IndexedDB 草稿 ----
+let dbPromise = null;
+function openDB(){
+  if(dbPromise) return dbPromise;
+  dbPromise = new Promise((res,rej)=>{
+    const req = indexedDB.open("eiR1DraftDB",1);
+    req.onupgradeneeded = e=>e.target.result.createObjectStore("draft",{keyPath:"id"});
+    req.onsuccess = e=>res(e.target.result);
+    req.onerror = ()=>rej(req.error);
+  });
+  return dbPromise;
+}
+async function dbDo(mode, fn){
+  const db = await openDB();
+  return new Promise((res,rej)=>{
+    const tx = db.transaction("draft",mode);
+    const r = fn(tx.objectStore("draft"));
+    tx.oncomplete = ()=>res(r && r.result); tx.onerror = ()=>rej(tx.error);
+  });
+}
+async function saveDraft(){
+  try{
+    await dbDo("readwrite", s=>s.put({id:"current", data:collect(), savedAt:new Date().toISOString()}));
+    alert("草稿已保存到手机本地 ✔");
+  }catch(err){ alert("保存失败："+err.message); }
+}
+async function loadDraft(){
+  try{
+    const rec = await dbDo("readonly", s=>s.get("current"));
+    if(rec && rec.data){ apply(rec.data); alert("已恢复上次草稿 ✔ 请核对内容后再继续"); }
+  }catch(err){}
+}
+async function clearDraft(){
+  if(!confirm("确认清空全部内容？不可恢复！")) return;
+  try{ await dbDo("readwrite", s=>s.delete("current")); }catch(err){}
+  location.reload();
+}
+function collect(){
+  const d = {};
+  FIELDS.forEach(id=>d[id]=document.getElementById(id).value);
+  eachItem(it=>{ const k=keyOf(it[0]);
+    d["st_"+k]=document.getElementById("st_"+k).value;
+    d["rm_"+k]=document.getElementById("rm_"+k).value; });
+  d.photoData = photoData;
+  return d;
+}
+function apply(d){
+  FIELDS.forEach(id=>{ if(d[id]) document.getElementById(id).value=d[id]; });
+  eachItem(it=>{ const k=keyOf(it[0]);
+    if(d["st_"+k]) document.getElementById("st_"+k).value=d["st_"+k];
+    if(d["rm_"+k]) document.getElementById("rm_"+k).value=d["rm_"+k]; });
+  photoData = d.photoData || {};
+  Object.keys(photoData).forEach(k=>{
+    const pv=document.getElementById("pv_"+k);
+    if(pv){ pv.src=photoData[k]; pv.style.display="block"; }
+  });
+}
+
+// ---- PDF：✓/✗ 用线条画出来（jsPDF 自带字体没有这两个符号）----
+function statusHooks(col){
+  return {
+    didParseCell: c=>{ if(c.section==="body" && c.column.index===col && (c.cell.raw==="✓"||c.cell.raw==="✗")) c.cell.text=[""]; },
+    didDrawCell: c=>{
+      if(c.section!=="body" || c.column.index!==col) return;
+      const doc=c.doc, cx=c.cell.x+c.cell.width/2, cy=c.cell.y+c.cell.height/2;
+      doc.setLineWidth(0.5);
+      if(c.cell.raw==="✓"){ doc.line(cx-2,cy,cx-0.6,cy+1.6); doc.line(cx-0.6,cy+1.6,cx+2.2,cy-1.8); }
+      if(c.cell.raw==="✗"){ doc.line(cx-1.8,cy-1.8,cx+1.8,cy+1.8); doc.line(cx-1.8,cy+1.8,cx+1.8,cy-1.8); }
+      doc.setLineWidth(0.2);
+    }
+  };
+}
+function genPDF(){
+  try{
+    if(!window.jspdf) throw new Error("PDF 组件未加载");
+    const d = collect();
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF("p","mm","a4");
+    const pageW = doc.internal.pageSize.getWidth();
+    let y = 10;
+    doc.setFont("helvetica","bold");
+    doc.setFontSize(15); doc.text("EI(R1) REPORT", pageW/2, y, {align:"center"}); y+=7;
+    doc.setFontSize(10); doc.setFont("helvetica","normal");
+    doc.text("REPORT BY LICENSED ELECTRICAL WORKER (LEW) FOR CONDOMINIUMS", pageW/2, y, {align:"center"}); y+=5;
+    doc.text("AND MULTI-TENANTED BUILDINGS", pageW/2, y, {align:"center"}); y+=7;
+
+    doc.setFontSize(12); doc.setFont("helvetica","bold");
+    doc.text("PARTICULARS OF INSTALLATION", 10, y); y+=4;
+    doc.autoTable({ startY:y, theme:"grid", head:[["Item","Details"]],
+      body:[["Name of Installation",d.siteName||""],["Address of Installation",d.siteAddr||""],
+            ["Installation License No",d.licNo||""],["Date of Inspection",d.inspectDate||""]],
+      styles:{fontSize:9}, margin:{left:10,right:10} });
+    y = doc.lastAutoTable.finalY + 6;
+
+    SECTIONS.forEach(sec=>{
+      if(y > 270){ doc.addPage(); y = 10; }
+      doc.setFontSize(11); doc.setFont("helvetica","bold");
+      doc.text(sec.title, 10, y); y += 4;
+      doc.autoTable(Object.assign({ startY:y, theme:"grid",
+        head:[["Ref","Item Description","Status","Remarks"]],
+        body:sec.items.map(it=>{ const k=keyOf(it[0]); return [it[0],it[1],d["st_"+k]||"",d["rm_"+k]||""]; }),
+        columnStyles:{0:{cellWidth:12},1:{cellWidth:68},2:{cellWidth:16,halign:"center"}},
+        styles:{fontSize:8,cellPadding:2}, margin:{left:10,right:10} }, statusHooks(2)));
+      y = doc.lastAutoTable.finalY + 6;
+    });
+
+    if(y > 255){ doc.addPage(); y = 10; }
+    doc.setFontSize(12); doc.setFont("helvetica","bold");
+    doc.text("APPENDIX - SITE PHOTOS & REMARKS", 10, y); y += 6;
+    let appended = false;
+    eachItem(it=>{
+      const k=keyOf(it[0]), url=(d.photoData||{})[k];
+      if(!url) return;
+      appended = true;
+      if(y > 205){ doc.addPage(); y = 10; }
+      doc.setFontSize(10); doc.setFont("helvetica","bold");
+      doc.text(it[0]+" - "+it[1], 10, y); y += 5;
+      doc.setFontSize(9); doc.setFont("helvetica","normal");
+      const lines = doc.splitTextToSize("Remark: "+(d["rm_"+k]||"-"), 190);
+      doc.text(lines, 10, y); y += lines.length*4 + 2;
+      try{ doc.addImage(url,"JPEG",10,y,60,60); }catch(e){}
+      y += 66;
+    });
+    if(!appended){ doc.setFontSize(9); doc.setFont("helvetica","normal"); doc.text("(No photos attached)", 10, y); y += 6; }
+
+    if(y > 230){ doc.addPage(); y = 10; }
+    y += 8;
+    doc.setFontSize(12); doc.setFont("helvetica","bold");
+    doc.text("DECLARATION BY LEW", 10, y); y += 7;
+    doc.setFontSize(9); doc.setFont("helvetica","normal");
+    const decl = doc.splitTextToSize("I have carried out inspection on "+(d.inspectDate||"____")+" (date of inspection), witnessed by the representative of the license and hereby I declare that the electrical installation is fit and safe for operation.", 190);
+    doc.text(decl, 10, y); y += decl.length*4 + 4;
+    doc.text("Name of LEW: "+(d.lewName||"__________")+"    License No: "+(d.lewLic||"__________"), 10, y); y += 8;
+    doc.text("Signature: ________________________________", 10, y); y += 12;
+    doc.setFontSize(11); doc.setFont("helvetica","bold");
+    doc.text("THE INSPECTION WAS WITNESSED BY REPRESENTATIVE OF THE LICENSE", 10, y); y += 7;
+    doc.setFontSize(9); doc.setFont("helvetica","normal");
+    doc.text("Name of Representative: ______________________", 10, y); y += 6;
+    doc.text("Designation: ______________________", 10, y); y += 6;
+    doc.text("Signature: ______________________", 10, y);
+
+    doc.save("EI_R1_INSPECTION_REPORT.pdf");
+    alert("PDF 已生成并下载 ✔ 请到手机下载/文件里查看");
+  }catch(err){
+    alert("生成PDF失败："+err.message+"\n请先联网打开首页一次，看到「✔ 已可离线使用」后再断网。");
+    console.error(err);
+  }
+}
+
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+window.onload = ()=>{ renderChecklist(); loadDraft(); };
+</script>
+</body>
+</html>
