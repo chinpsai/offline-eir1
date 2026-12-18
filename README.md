@@ -80,3 +80,133 @@ const CACHE = 'ei-r1-v2';   // 每次更新 +1，如 ei-r1-v3
 
 - **v2**：每个检查项支持多张照片，拍照与相册分开，可单张删除
 - **v1**：首页与填写工具合并，加入离线缓存，修复 PDF 中文表头及 ✓ ✗ 乱码、长备注与照片重叠、清空草稿失败等问题
+
+# EI(R1) Report
+
+48/48 done · ✓ restored
+
+## PARTICULARS OF INSTALLATION
+
+Name of Installation Address of Installation
+
+Installation License No
+
+Date of Inspection (DD/MM/YYYY)
+
+## LEW (saved on this device for every report)
+
+Name of LEW
+
+License No
+
+Signature (draw with finger / mouse)
+
+Drawn once, reused in all PDFs.
+
+1 SITE CONDITIONS 3/3
+
+**1.1** Soil Subsidence
+
+**1.2** Drainage
+
+**1.3** Access
+
+2 ENVIRONMENT CONDITIONS 6/6
+
+**2.1** Switchroom locking facilities
+
+**2.2** Switchroom roof
+
+**2.3** Switchroom basement
+
+**2.4** Lighting
+
+**2.5** Ventilation
+
+**2.6** Not use as storage
+
+3 SWITCHROOM REQUIREMENTS 8/8
+
+**3.1** Rubber mat
+
+**3.2.1** Single-line diagram
+
+**3.2.2** LEW's contact numbers
+
+**3.3** Instruction for treatment of electric shock
+
+**3.4** Installation license
+
+**3.5** Log Book (for HT Installation)
+
+**3.6** Danger signs and operating voltage of switchboard displayed
+
+**3.7** Fire extinguisher
+
+4 SWITCHBOARD REQUIREMENTS 19/19
+
+**4.1.1** Earth bar
+
+**4.1.2** Earth value
+
+**4.1.3** Test date
+
+**4.2.1** Earth electrode inspection chamber
+
+**4.2.2** Warning notice
+
+**4.3** Equipotential bonding
+
+**4.4** Earthing of metallic trunkings and conduits
+
+**4.5** Protection against direct contact
+
+**4.6.1** Incoming & outgoing indicator lights, voltmeter & ammeter
+
+**4.6.2** Neutral links
+
+**4.6.3** Busbar and circuit breakers sizes
+
+**4.6.4** Relay settings
+
+**4.6.5** Under-voltage tripping device
+
+**4.6.6** DC supply and battery source (for HT Installation)
+
+**4.6.7** Supports for wiring & cables
+
+**4.6.8** Labelling of circuits
+
+**4.7.1** Temperature rise
+
+**4.7.2** Ionisation & corona discharge (for HT Installation)
+
+**4.7.3** Corrosion
+
+5 OPERATIONAL REQUIREMENTS 7/7
+
+**5.1** Incoming load
+
+**5.2** Load balancing
+
+**5.3** Overloading
+
+**5.4** Relay settings
+
+**5.5** Circuit connections at sub-distribution boards
+
+**5.6.1** Suitability of MCBs & RCDs
+
+**5.6.2** Tripping currents of RCDs
+
+6 OTHER FEATURES 5/5
+
+**6.1** Outdoor fittings
+
+**6.2** 30mA RCCBs in high risk areas
+
+**6.3** Standby Genset / ATS
+
+**6.4** Additional photo & remarks
+
+**6.5** Approved Load
